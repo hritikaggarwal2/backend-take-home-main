@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy import ForeignKey, String, Text, Index
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -69,4 +69,14 @@ class Sighting(Base):
     is_confirmed: Mapped[bool] = mapped_column(default=False)
     id: Mapped[str] = mapped_column(
         primary_key=True, init=False, default_factory=generate_uuid, insert_default=generate_uuid,
+    )
+
+    __table_args__ = (
+        Index("idx_sightings_pokemon_id", "pokemon_id"),
+        Index("idx_sightings_ranger_id", "ranger_id"),
+        Index("idx_sightings_region", "region"),
+        Index("idx_sightings_date", "date"),
+        Index("idx_sightings_weather", "weather"),
+        Index("idx_sightings_time_of_day", "time_of_day"),
+        Index("ix_sightings_date_id", "date", "id")
     )

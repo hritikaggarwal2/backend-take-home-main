@@ -267,7 +267,97 @@ class TestCandidateSightingFilters:
     - Combining multiple filters narrows results correctly
     - The response includes both the page of results and the total count
     """
-    pass
+    def _create_sighting(self, client, ranger_id, **overrides):
+        payload = {
+            "pokemon_id": 1,
+            "region": "Kanto",
+            "route": "Route 1",
+            "date": "2026-03-26T00:00:00",
+            "weather": "sunny",
+            "time_of_day": "morning",
+            "height": 0.7,
+            "weight": 6.9,
+            "is_shiny": False,
+            "notes": "Spotted in tall grass",
+        }
+        payload.update(overrides)
+        return client.post(
+            "/sightings",
+            json=payload,
+            headers={"X-User-ID": ranger_id},
+        )
+
+    def test_pagination_limit_and_offset(self, client, sample_pokemon, sample_ranger):
+        """Pagination returns correct data based on limit and offset."""
+        for i in range(10):
+            self._create_sighting(client, sample_ranger["id"])
+            
+        # First page
+        resp = client.get("/sightings", params={"limit": 4, "offset": 0})
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["total"] == 10
+        assert len(data["results"]) == 4
+
+        # Second page
+        resp2 = client.get("/sightings", params={"limit": 4, "offset": 4})
+        data2 = resp2.json()
+        assert data2["total"] == 10
+        assert len(data2["results"]) == 4
+
+        # Third page (remaining)
+        resp3 = client.get("/sightings", params={"limit": 4, "offset": 8})
+        data3 = resp3.json()
+        assert len(data3["results"]) == 2
+
+    def test_filter_by_region(self, client, sample_pokemon, sample_ranger):
+        """Filtering by region returns correct matching sightings."""
+        self._create_sighting(client, sample_ranger["id"], region="Kanto")
+        self._create_sighting(client, sample_ranger["id"], region="Johto")
+
+        resp = client.get("/sightings")
+        data = resp.json()
+        assert data["total"] == 2
+
+        resp2 = client.get("/sightings", params={"region": "Kanto"})
+        data = resp2.json()
+        assert data["total"] == 1
+        assert all(s["region"] == "Kanto" for s in data["results"])
+
+    def test_filter_by_weather(self, client, sample_pokemon, sample_ranger):
+        """Filtering by weather returns correct matching sightings."""
+        self._create_sighting(client, sample_ranger["id"], weather="rainy")
+        self._create_sighting(client, sample_ranger["id"], weather="rainy", region="Johto")
+        self._create_sighting(client, sample_ranger["id"], weather="sunny")
+        self._create_sighting(client, sample_ranger["id"], weather="windy")
+
+        resp = client.get("/sightings", params={"weather": "gloomy"})
+        data = resp.json()
+        assert data["total"] == 0
+
+        resp = client.get("/sightings", params={"weather": "rainy"})
+        data = resp.json()
+        assert data["total"] == 2
+        assert all(s["weather"] == "rainy" for s in data["results"])
+
+    def test_combined_filters(self, client, sample_pokemon, sample_ranger):
+        """Combining multiple filters returns correct matching sightings."""
+        self._create_sighting(client, sample_ranger["id"], region="Kanto", weather="sunny")
+        self._create_sighting(client, sample_ranger["id"], region="Kanto", weather="rainy")
+        self._create_sighting(client, sample_ranger["id"], region="Johto", route="Route 29", weather="sunny")
+
+        resp = client.get("/sightings", params={"region": "Kanto", "weather": "sunny"})
+        data = resp.json()
+        assert data["total"] == 1
+        assert data["results"][0]["region"] == "Kanto"
+        assert data["results"][0]["weather"] == "sunny"
+
+    def test_includes_total_and_items(self, client, sample_pokemon, sample_ranger):
+        """Response correctly includes 'total' and 'results' keys."""
+        resp = client.get("/sightings")
+        data = resp.json()
+        assert "total" in data
+        assert "results" in data
 
 
 class TestCandidateCampaignLifecycle:

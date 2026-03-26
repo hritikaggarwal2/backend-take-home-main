@@ -14,6 +14,7 @@ from app.schemas import (
     PokemonSearchResult,
     SightingCreate,
     SightingResponse,
+    PaginationSightingResponse,
     UserLookupResponse,
     MessageResponse,
 )
@@ -151,6 +152,52 @@ def get_pokemon(pokemon_id_or_region: str, db: Session = Depends(get_db)):
 
 
 # ---------- Sightings ----------
+
+@app.get("/sightings", response_model=PaginationSightingResponse)
+def list_sightings(
+    db: Session = Depends(get_db),
+    pokemon_id: Optional[int] = Query(None),
+    region: Optional[str] = Query(None),
+    weather: Optional[str] = Query(None),
+    time_of_day: Optional[str] = Query(None),
+    ranger_id: Optional[str] = Query(None),
+    date_from: Optional[datetime] = Query(None),
+    date_to: Optional[datetime] = Query(None),
+    limit: int = Query(10, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+):
+    query = db.query(Sighting)
+
+    if pokemon_id is not None:
+        query = query.filter(Sighting.pokemon_id == pokemon_id)
+
+    if region is not None:
+        query = query.filter(Sighting.region == region)
+
+    if weather is not None:
+        query = query.filter(Sighting.weather == weather)
+
+    if time_of_day is not None:
+        query = query.filter(Sighting.time_of_day == time_of_day)
+
+    if ranger_id is not None:
+        query = query.filter(Sighting.ranger_id == ranger_id)
+
+    if date_from is not None:
+        query = query.filter(Sighting.date >= date_from)
+
+    if date_to is not None:
+        query = query.filter(Sighting.date <= date_to)
+
+    total = query.count()
+    results = []
+
+    sightings = query.order_by(Sighting.date.desc(), Sighting.id.asc()).limit(limit).offset(offset).all()
+    for sighting in sightings:
+        resp = SightingResponse.model_validate(sighting)
+        results.append(resp)
+
+    return PaginationSightingResponse(total=total, results=results)
 
 @app.post("/sightings", response_model=SightingResponse)
 def create_sighting(

@@ -14,7 +14,10 @@ The data ingestion script had several issues preventing it from running:
 
 ## Feature 1: Sighting Filters & Pagination
 
-TODO
+Implemented the `GET /sightings` endpoint as described in the README with limit default set to 10.
+Sorted the list by date (with id as tie breaker) to ensure consistent pagination. Added database
+indexes on all filterable sighting columns for performance. Added the relevant testing to validate
+the solution.
 
 ## Feature 2: Research Campaigns
 

@@ -108,6 +108,9 @@ class SightingResponse(BaseModel):
     pokemon_name: Optional[str] = None
     ranger_name: Optional[str] = None
 
+class PaginationSightingResponse(BaseModel):
+    total: int
+    results: list[SightingResponse]
 
 # --- Generic ---
 
