@@ -46,7 +46,11 @@ testing to validate the solution.
 
 ## Feature 4: Regional Research Summary
 
-TODO
+Implemented regional summary endpoint as per the README. All aggregations are performed via SQL
+queries rather than loading all sighting rows into Python. This keeps the endpoint performant even
+for regions with 10,000+ sightings, since the database handles the aggregation and only returns
+small result sets. The existing index on `sightings` ensures the filter is performant as requested
+by the task.
 
 ## Feature 5: Pokémon Rarity & Encounter Rate Analysis
 

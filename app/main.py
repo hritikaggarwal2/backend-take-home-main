@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException, Header, Query, Depends
 from sqlalchemy.orm import Session
+from sqlalchemy.sql import func
 from typing import Optional, Any
 from datetime import datetime
 
@@ -23,6 +24,9 @@ from app.schemas import (
     CampaignResponse,
     CampaignSummaryResponse,
     ConfirmationResponse,
+    RegionalSummaryResponse,
+    PokemonSightingCount,
+    RangerSightingCount,
 )
 
 Base.metadata.create_all(bind=engine)
@@ -511,3 +515,80 @@ def get_sighting_confirmation(
         raise HTTPException(status_code=404, detail="Sighting has not been confirmed")
 
     return confirmation
+
+
+# ---------- Regional Summary ----------
+
+
+@app.get("/regions/{region_name}/summary", response_model=RegionalSummaryResponse)
+def get_regional_summary(
+    region_name: str,
+    db: Session = Depends(get_db),
+):
+    base = db.query(Sighting).filter(Sighting.region == region_name)
+
+    # Total number of sightings
+    total = base.count()
+    if total == 0:
+        raise HTTPException(status_code=404, detail="No sightings found for this region")
+
+    confirmed = base.filter(Sighting.is_confirmed == True).count()
+
+    # Unique species
+    unique_species = base.with_entities(func.count(func.distinct(Sighting.pokemon_id))).scalar()
+
+    # Top 5 most-sighted pokemons
+    top_pokemon_rows = (
+        base.with_entities(Sighting.pokemon_id, Pokemon.name, func.count(Sighting.id).label("count"))
+        .join(Pokemon, Sighting.pokemon_id == Pokemon.id)
+        .group_by(Sighting.pokemon_id, Pokemon.name)
+        .order_by(func.count(Sighting.id).desc())
+        .limit(5)
+        .all()
+    )
+    top_pokemon = [
+        PokemonSightingCount(pokemon_id=row[0], pokemon_name=row[1], count=row[2])
+        for row in top_pokemon_rows
+    ]
+
+    # Top 5 contributing rangers
+    top_ranger_rows = (
+        base.with_entities(Sighting.ranger_id, Ranger.name, func.count(Sighting.id).label("count"))
+        .join(Ranger, Sighting.ranger_id == Ranger.id)
+        .group_by(Sighting.ranger_id, Ranger.name)
+        .order_by(func.count(Sighting.id).desc())
+        .limit(5)
+        .all()
+    )
+    top_rangers = [
+        RangerSightingCount(ranger_id=row[0], ranger_name=row[1], count=row[2])
+        for row in top_ranger_rows
+    ]
+
+    # Weather breakdown
+    weather_rows = (
+        base.with_entities(Sighting.weather, func.count(Sighting.id))
+        .group_by(Sighting.weather)
+        .all()
+    )
+    weather_breakdown = {row[0]: row[1] for row in weather_rows}
+
+    # Time of day breakdown
+    tod_rows = (
+        base.with_entities(Sighting.time_of_day, func.count(Sighting.id))
+        .group_by(Sighting.time_of_day)
+        .all()
+    )
+    time_of_day_breakdown = {row[0]: row[1] for row in tod_rows}
+
+    return RegionalSummaryResponse(
+        region=region_name,
+        total_sightings=total,
+        confirmed_sightings=confirmed,
+        unconfirmed_sightings=total - confirmed,
+        unique_species=unique_species,
+        top_pokemon=top_pokemon,
+        top_rangers=top_rangers,
+        weather_breakdown=weather_breakdown,
+        time_of_day_breakdown=time_of_day_breakdown,
+    )

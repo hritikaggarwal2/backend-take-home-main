@@ -168,6 +168,31 @@ class ConfirmationResponse(BaseModel):
     confirmed_by: str
     confirmed_at: datetime
 
+# --- Regional Summary ---
+
+class PokemonSightingCount(BaseModel):
+    pokemon_id: int
+    pokemon_name: str
+    count: int
+
+
+class RangerSightingCount(BaseModel):
+    ranger_id: str
+    ranger_name: str
+    count: int
+
+
+class RegionalSummaryResponse(BaseModel):
+    region: str
+    total_sightings: int
+    confirmed_sightings: int
+    unconfirmed_sightings: int
+    unique_species: int
+    top_pokemon: list[PokemonSightingCount]
+    top_rangers: list[RangerSightingCount]
+    weather_breakdown: dict[str, int]
+    time_of_day_breakdown: dict[str, int]
+
 # --- Generic ---
 
 class MessageResponse(BaseModel):
