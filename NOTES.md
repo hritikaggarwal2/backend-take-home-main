@@ -40,7 +40,9 @@ directly improve the overall performance concerns.
 
 ## Feature 3: Peer Confirmation System
 
-TODO
+Implemented the peer confirmation system for sightings as described in the README. Added proper
+error handling with appropriate HTTP status codes for all edge cases and implemented the relevant
+testing to validate the solution.
 
 ## Feature 4: Regional Research Summary
 
