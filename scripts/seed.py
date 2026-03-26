@@ -12,6 +12,7 @@ import random
 import uuid
 import os
 import sys
+from datetime import datetime
 
 sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 
@@ -190,8 +191,7 @@ def generate_sightings(db, pokemon_data, rangers, num_sightings=55000):
         minute = random.randint(0, 59)
 
         sighting = Sighting(
-            id=str(uuid.uuid4()),
-            pokemon_name=pokemon["name"],
+            pokemon_id=pokemon["id"],
             ranger_id=ranger.id,
             region=region,
             route=route,
@@ -202,7 +202,7 @@ def generate_sightings(db, pokemon_data, rangers, num_sightings=55000):
             weight=round(random.uniform(0.1, 999.0), 2),
             is_shiny=random.random() < 0.012,
             notes=random.choice(SIGHTING_NOTES),
-            confirmed=random.random() < 0.3,
+            is_confirmed=random.random() < 0.3,
         )
         sightings.append(sighting)
 
