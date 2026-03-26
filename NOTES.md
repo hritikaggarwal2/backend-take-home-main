@@ -26,7 +26,17 @@ the solution.
 
 ## Feature 2: Research Campaigns
 
-TODO
+Added the `Campaign` model and implemented full CRUD, transition, and summary endpoint as described
+in README. Along with this, now sightings can now be optionally linked with an active campaign via
+`campaign_id`. Added the relevant testing to validate the solution.
+
+## Notes before next steps:
+
+At this point, I reconsidered the implementation plan for the remaining feature work based on the
+remaining time at hand. Given the extensive scope of the remaining features, I will focus on
+implementing only Feature 3 and Feature 4. From a quick glance, Feature 3 seems like a foundational
+piece for the other features and Feature 4 appears to be an important high-value endpoint that will
+directly improve the overall performance concerns.
 
 ## Feature 3: Peer Confirmation System
 
@@ -38,12 +48,12 @@ TODO
 
 ## Feature 5: Pokémon Rarity & Encounter Rate Analysis
 
-TODO
+TODO : Skipping for now due to time constraints.
 
 ## Feature 6: Ranger Leaderboard
 
-TODO
+TODO : Skipping for now due to time constraints.
 
 ## Feature 7: Trainer Pokédex (Catch Tracking)
 
-TODO
+TODO : Skipping for now due to time constraints.

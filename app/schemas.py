@@ -71,6 +71,50 @@ class PokemonSearchResult(BaseModel):
     type2: Optional[str]
     generation: int
 
+# --- Campaigns ---
+
+class CampaignCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+    region: str
+    start_date: datetime
+    end_date: datetime
+
+
+class CampaignTransitionRequest(BaseModel):
+    status: Literal["active", "completed", "archived"]
+
+
+class CampaignUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    region: Optional[str] = None
+    start_date: Optional[datetime] = None
+    end_date: Optional[datetime] = None
+
+
+class CampaignResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    description: Optional[str]
+    region: str
+    start_date: datetime
+    end_date: datetime
+    status: str
+    creator_id: str
+    created_at: datetime
+
+
+class CampaignSummaryResponse(BaseModel):
+    campaign_id: str
+    campaign_name: str
+    status: str
+    total_sightings: int
+    unique_species: int
+    contributing_rangers: list[str]
+    observation_date_range: Optional[dict] = None
 
 # --- Sighting ---
 
@@ -87,6 +131,7 @@ class SightingCreate(BaseModel):
     notes: Optional[str] = None
     latitude: Optional[float] = None
     longitude: Optional[float] = None
+    campaign_id: Optional[str] = None
 
 
 class SightingResponse(BaseModel):
@@ -95,6 +140,7 @@ class SightingResponse(BaseModel):
     id: str
     pokemon_id: int
     ranger_id: str
+    campaign_id: Optional[str] = None
     region: str
     route: str
     date: datetime

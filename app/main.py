@@ -4,7 +4,7 @@ from typing import Optional, Any
 from datetime import datetime
 
 from app.database import engine, SessionLocal, Base
-from app.models import Pokemon, Trainer, Ranger, Sighting
+from app.models import Pokemon, Trainer, Ranger, Sighting, Campaign
 from app.schemas import (
     TrainerCreate,
     TrainerResponse,
@@ -17,6 +17,11 @@ from app.schemas import (
     PaginationSightingResponse,
     UserLookupResponse,
     MessageResponse,
+    CampaignCreate,
+    CampaignTransitionRequest,
+    CampaignUpdate,
+    CampaignResponse,
+    CampaignSummaryResponse
 )
 
 Base.metadata.create_all(bind=engine)
@@ -218,9 +223,20 @@ def create_sighting(
     if not pokemon:
         raise HTTPException(status_code=404, detail="Pokémon not found")
 
+    # Validate campaign if provided
+    if sighting.campaign_id:
+        # Check that campaign exists
+        campaign = db.query(Campaign).filter(Campaign.id == sighting.campaign_id).first()
+        if not campaign:
+            raise HTTPException(status_code=404, detail="Campaign not found")
+
+        if campaign.status != "active":
+            raise HTTPException(status_code=400, detail="Sightings can only be added to active campaigns")
+
     new_sighting = Sighting(
         pokemon_id=sighting.pokemon_id,
         ranger_id=x_user_id,
+        campaign_id=sighting.campaign_id,
         region=sighting.region,
         route=sighting.route,
         date=sighting.date,
@@ -274,6 +290,160 @@ def delete_sighting(
     if sighting.ranger_id != x_user_id:
         raise HTTPException(status_code=403, detail="You can only delete your own sightings")
 
+    # Block deletion if sighting belongs to a completed or archived campaign
+    if sighting.campaign_id:
+        # Check that campaign exists
+        campaign = db.query(Campaign).filter(Campaign.id == sighting.campaign_id).first()
+        if campaign and campaign.status in ("completed", "archived"):
+            raise HTTPException(status_code=400, detail="Cannot delete sightings from a completed or archived campaign")
+
     db.delete(sighting)
     db.commit()
     return MessageResponse(detail="Sighting deleted")
+
+
+# ---------- Campaigns ----------
+
+
+@app.post("/campaigns", response_model=CampaignResponse)
+def create_campaign(
+    campaign: CampaignCreate,
+    db: Session = Depends(get_db),
+    x_user_id: Optional[str] = Header(None),
+):
+    if not x_user_id:
+        raise HTTPException(status_code=401, detail="X-User-ID header is required")
+
+    # Check that user is a ranger
+    ranger = db.query(Ranger).filter(Ranger.id == x_user_id).first()
+    if not ranger:
+        raise HTTPException(status_code=403, detail="Only rangers can create campaigns")
+
+    new_campaign = Campaign(
+        name=campaign.name,
+        description=campaign.description,
+        region=campaign.region,
+        start_date=campaign.start_date,
+        end_date=campaign.end_date,
+        creator_id=x_user_id,
+    )
+
+    db.add(new_campaign)
+    db.commit()
+    db.refresh(new_campaign)
+    return new_campaign
+
+
+@app.get("/campaigns/{campaign_id}", response_model=CampaignResponse)
+def get_campaign(campaign_id: str, db: Session = Depends(get_db)):
+    # Check that campaign exists
+    campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    return campaign
+
+
+@app.patch("/campaigns/{campaign_id}", response_model=CampaignResponse)
+def update_campaign(
+    campaign_id: str,
+    updates: CampaignUpdate,
+    db: Session = Depends(get_db),
+    x_user_id: Optional[str] = Header(None),
+):
+    if not x_user_id:
+        raise HTTPException(status_code=401, detail="X-User-ID header is required")
+
+    # Check that user is a ranger
+    ranger = db.query(Ranger).filter(Ranger.id == x_user_id).first()
+    if not ranger:
+        raise HTTPException(status_code=403, detail="Only rangers can update campaigns")
+
+    # Check that campaign exists
+    campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    if campaign.status in ("completed", "archived"):
+        raise HTTPException(status_code=400, detail="Cannot update a completed or archived campaign")
+
+    update_data = updates.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(campaign, field, value)
+
+    db.commit()
+    db.refresh(campaign)
+    return campaign
+
+@app.post("/campaigns/{campaign_id}/transition", response_model=CampaignResponse)
+def transition_campaign(
+    campaign_id: str,
+    body: CampaignTransitionRequest,
+    db: Session = Depends(get_db),
+    x_user_id: Optional[str] = Header(None),
+):
+    if not x_user_id:
+        raise HTTPException(status_code=401, detail="X-User-ID header is required")
+
+    # Check that user is a ranger
+    ranger = db.query(Ranger).filter(Ranger.id == x_user_id).first()
+    if not ranger:
+        raise HTTPException(status_code=403, detail="Only rangers can transition campaigns")
+
+    # Check that campaign exists
+    campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    VALID_TRANSITIONS = {
+        "draft": "active",
+        "active": "completed",
+        "completed": "archived",
+    }
+
+    expected_next = VALID_TRANSITIONS.get(campaign.status)
+    if expected_next is None or body.status != expected_next:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid transition: cannot go from '{campaign.status}' to '{body.status}'",
+        )
+
+    campaign.status = body.status
+    db.commit()
+    db.refresh(campaign)
+    return campaign
+
+
+@app.get("/campaigns/{campaign_id}/summary", response_model=CampaignSummaryResponse)
+def get_campaign_summary(campaign_id: str, db: Session = Depends(get_db)):
+    # Check that campaign exists
+    campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    sightings = db.query(Sighting).filter(Sighting.campaign_id == campaign_id).all()
+
+    unique_species = set()
+    contributing_rangers = set()
+    dates = []
+
+    for s in sightings:
+        unique_species.add(s.pokemon_id)
+        contributing_rangers.add(s.ranger_id)
+        dates.append(s.date)
+
+    observation_date_range = None
+    if dates:
+        observation_date_range = {
+            "earliest": min(dates),
+            "latest": max(dates),
+        }
+
+    return CampaignSummaryResponse(
+        campaign_id=campaign.id,
+        campaign_name=campaign.name,
+        status=campaign.status,
+        total_sightings=len(sightings),
+        unique_species=len(unique_species),
+        contributing_rangers=list(contributing_rangers),
+        observation_date_range=observation_date_range,
+    )
