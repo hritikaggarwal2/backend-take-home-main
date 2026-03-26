@@ -1,65 +1,74 @@
 # NOTES
 
-## Initial Task: Fix the data ingestion script
+## Prioritization
 
-The data ingestion script had several issues preventing it from running:
+Implemented Features 0 to 4 with depth (clean code, tests, performance) over breadth.
 
-1. Broken imports: Used `from database import ...` / `from models import ...` instead of
-   `from app.database import ...` / `from app.models import ...`. Fixed by adding `sys.path`
-   adjustment and using the `app.*` package imports. The starter script was also missing datetime
-   import.
-2. Wrong JSON filename: Referenced `pokedex.json` but the actual file is `pokedex_entries.json`.
-3. Mismatched fields in `Sighting` constructor:
-   1. Passing `id` explicitly instead of relying on the auto-generated fields
-   2. Passing `pokemon_name` instead of `pokemon_id` and `confirmed` instead of `is_confirmed`.
-4. Mismatched fields in `Pokemon` constructor:
-   1. `species_name` instead of `name`.
-5. Mismatched fields in `Ranger` constructor:
-   1. Passing `id` explicitly instead of relying on the auto-generated fields
+- **Features 0 – 4 chosen because**:
+  - Seed file fix is prerequisite
+  - Filters/pagination helps slowly onboard to the codebase with a simpler task.
+  - Campaigns adds the richest domain modeling
+  - Confirmation is foundational for downstream analytics
+  - Regional summary is high-value reporting endpoint while simultaneously addressing a known perf
+    bottleneck.
+- **Features 5 – 7 deferred**:
+  - Rarity Analysis needs careful anomaly-detection design (not worth rushing)
+  - Leaderboard and Catch Tracking are lower-priority and isolated — no other features depend on
+    them.
+
+---
+
+## Initial Task: Fix the Seed Script
+
+Fixed `scripts/seed.py`:
+
+- corrected imports to `app.*` with `sys.path` fix
+- renamed `pokedex.json` -> `pokedex_entries.json`
+- fixed mismatched constructor fields (`species_name` -> `name`, `pokemon_name` -> `pokemon_id`,
+  `confirmed` -> `is_confirmed`)
+- removed explicit `id` args for auto-generated UUID fields
+- added missing `datetime` import.
+
+---
 
 ## Feature 1: Sighting Filters & Pagination
 
-Implemented the `GET /sightings` endpoint as described in the README with limit default set to 10.
-Sorted the list by date (with id as tie breaker) to ensure consistent pagination. Added database
-indexes on all filterable sighting columns for performance. Added the relevant testing to validate
-the solution.
+Implemented `GET /sightings` with filters (`pokemon_id`, `region`, `weather`, `time_of_day`,
+`ranger_id`, `date_from`/`date_to`), `limit`/`offset` pagination (default 10), and `total` count in
+response. Ordered by `date DESC, id ASC` for deterministic paging. Added indexes on all filterable
+columns plus a composite `(date, id)` index.
+
+---
 
 ## Feature 2: Research Campaigns
 
-Added the `Campaign` model and implemented full CRUD, transition, and summary endpoint as described
-in README. Along with this, now sightings can now be optionally linked with an active campaign via
-`campaign_id`. Added the relevant testing to validate the solution.
+New `Campaign` model with lifecycle state machine (`draft -> active -> completed -> archived`).
+Sightings optionally link to a campaign via `campaign_id`. Only active campaigns accept new
+sightings, while completed/archived campaigns lock their sightings (no edits/deletes). Transitions
+validated via `VALID_TRANSITIONS` dict — invalid moves return 400. Full CRUD + transition + summary
+endpoints.
 
-## Notes before next steps:
+---
 
-At this point, I reconsidered the implementation plan for the remaining feature work based on the
-remaining time at hand. Given the extensive scope of the remaining features, I will focus on
-implementing only Feature 3 and Feature 4. From a quick glance, Feature 3 seems like a foundational
-piece for the other features and Feature 4 appears to be an important high-value endpoint that will
-directly improve the overall performance concerns.
+## Feature 3: Peer Confirmation
 
-## Feature 3: Peer Confirmation System
+New `SightingConfirmation` model with unique constraint on `sighting_id` (one confirmation per
+sighting, enforced at DB level). Denormalized `is_confirmed` boolean on `Sighting` for fast reads -
+updated atomically with the confirmation insert. Guards: must be a ranger, cannot confirm own
+sighting, 409 if already confirmed.
 
-Implemented the peer confirmation system for sightings as described in the README. Added proper
-error handling with appropriate HTTP status codes for all edge cases and implemented the relevant
-testing to validate the solution.
+---
 
 ## Feature 4: Regional Research Summary
 
-Implemented regional summary endpoint as per the README. All aggregations are performed via SQL
-queries rather than loading all sighting rows into Python. This keeps the endpoint performant even
-for regions with 10,000+ sightings, since the database handles the aggregation and only returns
-small result sets. The existing index on `sightings` ensures the filter is performant as requested
-by the task.
+`GET /regions/{region_name}/summary` — all aggregations done in SQL (`COUNT`, `GROUP BY`, `JOIN`) so
+the DB returns small result sets regardless of region size. This directly addresses the reported
+perf issue with 10k+ sighting regions. The index on `sightings.region` accelerates the base filter.
 
-## Feature 5: Pokémon Rarity & Encounter Rate Analysis
+---
 
-TODO : Skipping for now due to time constraints.
+## Not Implemented
 
-## Feature 6: Ranger Leaderboard
-
-TODO : Skipping for now due to time constraints.
-
-## Feature 7: Trainer Pokédex (Catch Tracking)
-
-TODO : Skipping for now due to time constraints.
+- **Feature 5 (Rarity Analysis)**: Anomaly detection needs careful statistical thresholds.
+- **Feature 6 (Leaderboard)**: Lower priority; no downstream dependencies.
+- **Feature 7 (Catch Tracking)**: Most isolated feature; safest to defer.
