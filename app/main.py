@@ -4,7 +4,7 @@ from typing import Optional, Any
 from datetime import datetime
 
 from app.database import engine, SessionLocal, Base
-from app.models import Pokemon, Trainer, Ranger, Sighting, Campaign
+from app.models import Pokemon, Trainer, Ranger, Sighting, Campaign, SightingConfirmation
 from app.schemas import (
     TrainerCreate,
     TrainerResponse,
@@ -21,7 +21,8 @@ from app.schemas import (
     CampaignTransitionRequest,
     CampaignUpdate,
     CampaignResponse,
-    CampaignSummaryResponse
+    CampaignSummaryResponse,
+    ConfirmationResponse,
 )
 
 Base.metadata.create_all(bind=engine)
@@ -447,3 +448,66 @@ def get_campaign_summary(campaign_id: str, db: Session = Depends(get_db)):
         contributing_rangers=list(contributing_rangers),
         observation_date_range=observation_date_range,
     )
+
+
+# ---------- Sighting Confirmation ----------
+
+
+@app.post("/sightings/{sighting_id}/confirm", response_model=ConfirmationResponse)
+def confirm_sighting(
+    sighting_id: str,
+    db: Session = Depends(get_db),
+    x_user_id: Optional[str] = Header(None),
+):
+    if not x_user_id:
+        raise HTTPException(status_code=401, detail="X-User-ID header is required")
+
+    # Check that user is a ranger
+    ranger = db.query(Ranger).filter(Ranger.id == x_user_id).first()
+    if not ranger:
+        raise HTTPException(status_code=403, detail="Only rangers can confirm sightings")
+
+    # Check sighting exists
+    sighting = db.query(Sighting).filter(Sighting.id == sighting_id).first()
+    if not sighting:
+        raise HTTPException(status_code=404, detail="Sighting not found")
+
+    # Check current ranger different from the sighting's ranger_id
+    if sighting.ranger_id == x_user_id:
+        raise HTTPException(status_code=403, detail="You cannot confirm your own sighting")
+
+    # Check if already confirmed
+    existing = db.query(SightingConfirmation).filter(
+        SightingConfirmation.sighting_id == sighting_id
+    ).first()
+    if existing:
+        raise HTTPException(status_code=409, detail="This sighting has already been confirmed")
+
+    confirmation = SightingConfirmation(
+        sighting_id=sighting_id,
+        confirmed_by=x_user_id,
+    )
+    db.add(confirmation)
+    sighting.is_confirmed = True
+    db.commit()
+    db.refresh(confirmation)
+    return confirmation
+
+
+@app.get("/sightings/{sighting_id}/confirmation", response_model=ConfirmationResponse)
+def get_sighting_confirmation(
+    sighting_id: str,
+    db: Session = Depends(get_db),
+):
+    # Check sighting exists
+    sighting = db.query(Sighting).filter(Sighting.id == sighting_id).first()
+    if not sighting:
+        raise HTTPException(status_code=404, detail="Sighting not found")
+
+    confirmation = db.query(SightingConfirmation).filter(
+        SightingConfirmation.sighting_id == sighting_id
+    ).first()
+    if not confirmation:
+        raise HTTPException(status_code=404, detail="Sighting has not been confirmed")
+
+    return confirmation

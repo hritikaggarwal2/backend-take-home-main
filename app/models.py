@@ -108,3 +108,16 @@ class Sighting(Base):
         Index("idx_sightings_date_id", "date", "id"),
         Index("idx_sightings_campaign_id", "campaign_id")
     )
+
+
+class SightingConfirmation(Base):
+    __tablename__ = "sightingconfirmation"
+
+    sighting_id: Mapped[str] = mapped_column(ForeignKey("sightings.id"), unique=True)
+    confirmed_by: Mapped[str] = mapped_column(ForeignKey("rangers.id"))
+    id: Mapped[str] = mapped_column(
+        primary_key=True, init=False, default_factory=generate_uuid, insert_default=generate_uuid,
+    )
+    confirmed_at: Mapped[datetime] = mapped_column(
+        init=False, default_factory=datetime.utcnow, insert_default=datetime.utcnow,
+    )

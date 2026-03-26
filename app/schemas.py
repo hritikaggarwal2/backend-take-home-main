@@ -158,6 +158,16 @@ class PaginationSightingResponse(BaseModel):
     total: int
     results: list[SightingResponse]
 
+# --- Sighting Confirmation ---
+
+class ConfirmationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    sighting_id: str
+    confirmed_by: str
+    confirmed_at: datetime
+
 # --- Generic ---
 
 class MessageResponse(BaseModel):

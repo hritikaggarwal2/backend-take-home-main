@@ -100,6 +100,16 @@ def second_ranger(client):
     })
     return response.json()
 
+@pytest.fixture
+def third_ranger(client):
+    """Create a second ranger for peer confirmation tests."""
+    response = client.post("/rangers", json={
+        "name": "Brock",
+        "email": "brock@pokemon-institute.org",
+        "specialization": "Rock",
+    })
+    return response.json()
+
 
 @pytest.fixture
 def sample_trainer(client):

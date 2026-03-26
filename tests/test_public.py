@@ -524,4 +524,51 @@ class TestCandidateConfirmation:
     - A sighting cannot be confirmed more than once
     - Only rangers (not trainers) can confirm sightings
     """
-    pass
+    def test_confirm_sighting(self, client, sample_sighting, second_ranger):
+        """Ranger can confirm a peer's sighting and the confirmation is recorded."""
+        sighting_id = sample_sighting["id"]
+        resp = client.post(
+            f"/sightings/{sighting_id}/confirm",
+            headers={"X-User-ID": second_ranger["id"]},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["sighting_id"] == sighting_id
+        assert data["confirmed_by"] == second_ranger["id"]
+        assert "confirmed_at" in data
+
+        sighting_resp = client.get(f"/sightings/{sighting_id}")
+        assert sighting_resp.json()["is_confirmed"] is True
+
+    def test_confirm_own_sighting(self, client, sample_sighting, sample_ranger):
+        """Ranger cannot confirm their own sighting."""
+        resp = client.post(
+            f"/sightings/{sample_sighting['id']}/confirm",
+            headers={"X-User-ID": sample_ranger["id"]},
+        )
+        assert resp.status_code == 403
+        assert "own sighting" in resp.json()["detail"].lower()
+
+    def test_confirmed_sighting_twice(self, client, sample_sighting, sample_ranger, second_ranger, third_ranger):
+        """Sightings can only be confirmed once."""
+        sighting_id = sample_sighting["id"]
+
+        resp = client.post(
+            f"/sightings/{sighting_id}/confirm",
+            headers={"X-User-ID": second_ranger["id"]},
+        )
+        assert resp.status_code == 200
+
+        resp2 = client.post(
+            f"/sightings/{sighting_id}/confirm",
+            headers={"X-User-ID": third_ranger["id"]},
+        )
+        assert resp2.status_code == 409
+
+    def test_trainer_cannot_confirm_sighting(self, client, sample_sighting, sample_trainer):
+        """Trainers should not be able to confirm sightings."""
+        resp = client.post(
+            f"/sightings/{sample_sighting['id']}/confirm",
+            headers={"X-User-ID": sample_trainer["id"]},
+        )
+        assert resp.status_code == 403
