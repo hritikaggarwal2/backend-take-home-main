@@ -1,0 +1,41 @@
+# NOTES
+
+## Initial Task: Fix the data ingestion script
+
+The data ingestion script had several issues preventing it from running:
+
+1. Broken imports: Used `from database import ...` / `from models import ...` instead of
+   `from app.database import ...` / `from app.models import ...`. Fixed by adding `sys.path`
+   adjustment and using the `app.*` package imports.
+2. Wrong JSON filename: Referenced `pokedex.json` but the actual file is `pokedex_entries.json`.
+3. Mismatched fields:
+   1. `species_name` instead of `name`.
+   2. passing `id` explicitly instead of relying on the auto-generated fields
+
+## Feature 1: Sighting Filters & Pagination
+
+TODO
+
+## Feature 2: Research Campaigns
+
+TODO
+
+## Feature 3: Peer Confirmation System
+
+TODO
+
+## Feature 4: Regional Research Summary
+
+TODO
+
+## Feature 5: Pokémon Rarity & Encounter Rate Analysis
+
+TODO
+
+## Feature 6: Ranger Leaderboard
+
+TODO
+
+## Feature 7: Trainer Pokédex (Catch Tracking)
+
+TODO

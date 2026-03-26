@@ -13,8 +13,10 @@ import uuid
 import os
 import sys
 
-from database import engine, SessionLocal, Base
-from models import Pokemon, Ranger, Sighting
+sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+
+from app.database import engine, SessionLocal, Base
+from app.models import Pokemon, Ranger, Sighting
 
 random.seed(42)
 
@@ -135,7 +137,7 @@ SIGHTING_NOTES = [
 
 
 def load_pokedex_data():
-    data_path = os.path.join(os.path.dirname(__file__), "..", "data", "pokedex.json")
+    data_path = os.path.join(os.path.dirname(__file__), "..", "data", "pokedex_entries.json")
     with open(data_path) as f:
         return json.load(f)
 
@@ -237,7 +239,7 @@ def seed_database():
     for entry in pokemon_data:
         pokemon = Pokemon(
             id=entry["id"],
-            species_name=entry["name"],
+            name=entry["name"],
             type1=entry["type1"],
             type2=entry["type2"],
             generation=entry["generation"],
@@ -257,7 +259,7 @@ def seed_database():
     rangers = []
     for rd in RANGER_DATA:
         ranger = Ranger(
-            id=str(uuid.uuid4()),
+            # id=str(uuid.uuid4()),
             name=rd["name"],
             email=rd["email"],
             specialization=rd["specialization"],
